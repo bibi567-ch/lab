@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+     (async()=>{
+  const mod = await import('/src/seed.js');
+  const res = await mod.seedDemo({ force: true }); // force:true reescribe
+  console.log('Seed resultado →', res);
+})();
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CampusConnect - Demo</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="stylesheet" href="/styles/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="header navbar">
+      <div class="logo">CampusConnect</div>
+      <div class="user-menu">
+        <div class="user-info">
+          <div id="userName">Invitado</div>
+        </div>
+      </div>
+    </header>
+
+    <main class="page active card" id="mainCard">
+      <h1 class="gradient-text">Bienvenido a CampusConnect</h1>
+      <p>Demo offline-first: la app usa IndexedDB. Abre la consola para ver logs.</p>
+
+      <section>
+        <h2>Panel</h2>
+        <div class="grid-3">
+          <div class="card-modulo" onclick="cargarEventosDemo()">Eventos</div>
+          <div class="card-modulo" onclick="cargarGruposDemo()">Grupos</div>
+          <div class="card-modulo" onclick="cargarForoDemo()">Foro</div>
+        </div>
+      </section>
+
+      <section id="contentArea"></section>
+    </main>
+  </div>
+
+  <script type="module" src="/src/app.main.js"></script>
+</body>
+</html>
