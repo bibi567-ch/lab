@@ -1,141 +1,73 @@
-/*
- IndexedDB helper for CampusConnect (offline-first)
- - stores: users, faculties, events, groups, forum, media, sync_queue
- - includes a simple migration from legacy localStorage keys
-*/
-await ccdb.put('store', objeto)
-await ccdb.getAll('store')
-await ccdb.delete('store', id)
-
-export class CampusConnectDB {
+class CampusConnectDB {
   constructor() {
     this.dbName = 'CampusConnectDB';
-    this.version = 4;
+    this.version = 4; // Incrementado para forzar upgrade
     this.db = null;
   }
 
-  init() {
+  async init() {
     return new Promise((resolve, reject) => {
-      const rq = indexedDB.open(this.dbName, this.version);
-      rq.onerror = (e) => reject(e.target.error);
-      rq.onsuccess = (e) => { this.db = e.target.result; resolve(this.db); };
-      rq.onupgradeneeded = (e) => {
+      const req = indexedDB.open(this.dbName, this.version);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        this.db = req.result;
+        resolve(this.db);
+      };
+      req.onupgradeneeded = (e) => {
         const db = e.target.result;
-        if (!db.objectStoreNames.contains('users')) {
-          const s = db.createObjectStore('users', { keyPath: 'email' });
-          s.createIndex('faculty', 'faculty', { unique:false });
+        // Limpiar y recrear si es necesario
+        if (e.oldVersion < 1) {
+          const users = db.createObjectStore('users', { keyPath: 'email' });
+          users.createIndex('facultad', 'facultad', { unique: false });
+          const eventos = db.createObjectStore('eventos', { keyPath: 'id' });
+          eventos.createIndex('facultad', 'facultad', { unique: false });
+          const grupos = db.createObjectStore('grupos', { keyPath: 'id' });
+          grupos.createIndex('facultad', 'facultad', { unique: false });
+          const foro = db.createObjectStore('foro', { keyPath: 'id' });
+          foro.createIndex('facultad', 'facultad', { unique: false });
         }
-        if (!db.objectStoreNames.contains('faculties')) {
-          db.createObjectStore('faculties', { keyPath: 'id' });
-        }
-        if (!db.objectStoreNames.contains('events')) {
-          const s = db.createObjectStore('events', { keyPath: 'id' });
-          s.createIndex('faculty', 'faculty', { unique:false });
-          s.createIndex('date', 'date', { unique:false });
-        }
-        if (!db.objectStoreNames.contains('groups')) {
-          const s = db.createObjectStore('groups', { keyPath: 'id' });
-          s.createIndex('faculty', 'faculty', { unique:false });
-        }
-        if (!db.objectStoreNames.contains('forum')) {
-          const s = db.createObjectStore('forum', { keyPath: 'id' });
-          s.createIndex('faculty', 'faculty', { unique:false });
-        }
-        if (!db.objectStoreNames.contains('media')) {
-          db.createObjectStore('media', { keyPath: 'id', autoIncrement: true });
-        }
-        if (!db.objectStoreNames.contains('sync_queue')) {
-          db.createObjectStore('sync_queue', { keyPath: 'qid', autoIncrement: true });
-        }
+        // Puedes agregar más versiones aquí si necesitas migrar
       };
-    }).then(() => this._migrateLocalStorage());
+    });
   }
 
-  _tx(storeName, mode='readonly') {
-    const tx = this.db.transaction([storeName], mode);
-    return tx.objectStore(storeName);
-  }
-
-  add(store, obj) {
+  async add(storeName, data) {
     return new Promise((resolve, reject) => {
-      const s = this._tx(store, 'readwrite');
-      const rq = s.add(obj);
-      rq.onsuccess = () => resolve(rq.result);
-      rq.onerror = () => reject(rq.error);
+      const tx = this.db.transaction([storeName], 'readwrite');
+      const store = tx.objectStore(storeName);
+      const req = store.add(data);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
   }
 
-  put(store, obj) {
-    return new Promise((resolve,reject) => {
-      const s = this._tx(store,'readwrite');
-      const rq = s.put(obj);
-      rq.onsuccess = () => resolve(rq.result);
-      rq.onerror = () => reject(rq.error);
+  async getAllByFacultad(storeName, facultad) {
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction([storeName], 'readonly');
+      const index = tx.objectStore(storeName).index('facultad');
+      const req = index.getAll(facultad);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
   }
 
-  get(store, key) {
-    return new Promise((resolve,reject)=>{
-      const s = this._tx(store,'readonly');
-      const rq = s.get(key);
-      rq.onsuccess = () => resolve(rq.result);
-      rq.onerror = () => reject(rq.error);
+  async getAll(storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction([storeName], 'readonly');
+      const req = tx.objectStore(storeName).getAll();
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
     });
   }
 
-  getAll(store) {
-    return new Promise((resolve,reject) => {
-      const s = this._tx(store,'readonly');
-      const rq = s.getAll();
-      rq.onsuccess = () => resolve(rq.result);
-      rq.onerror = () => reject(rq.error);
+  async clearAll(storeName) {
+    return new Promise((resolve, reject) => {
+      const tx = this.db.transaction([storeName], 'readwrite');
+      const req = tx.objectStore(storeName).clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
     });
-  }
-
-  delete(store, key) {
-    return new Promise((resolve,reject)=>{
-      const s = this._tx(store,'readwrite');
-      const rq = s.delete(key);
-      rq.onsuccess = () => resolve(true);
-      rq.onerror = () => reject(rq.error);
-    });
-  }
-
-  async enqueueSync(op) {
-    const s = this._tx('sync_queue','readwrite');
-    s.add({ op, ts: new Date().toISOString() });
-  }
-
-  async _migrateLocalStorage() {
-    try {
-      const legacyMappings = {
-        'eventos': 'events',
-        'grupos': 'groups',
-        'foroPreguntas': 'forum',
-        'usuarios': 'users',
-        'facultades': 'faculties'
-      };
-      for (const [oldKey, store] of Object.entries(legacyMappings)) {
-        const raw = localStorage.getItem(oldKey);
-        if (raw) {
-          let data;
-          try { data = JSON.parse(raw); } catch(e) { continue; }
-          if (Array.isArray(data)) {
-            for (const item of data) {
-              if (!item.id) item.id = 'm_' + Date.now() + Math.floor(Math.random()*1000);
-              await this.put(store, item);
-            }
-          } else if (typeof data === 'object') {
-            for (const k in data) {
-              const v = data[k];
-              await this.put(store, v);
-            }
-          }
-          console.log('Migrated', oldKey, '->', store);
-        }
-      }
-    } catch (err) {
-      console.warn('Migration error', err);
-    }
   }
 }
+
+const db = new CampusConnectDB();

@@ -1,46 +1,176 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="es">
-     (async()=>{
-  const mod = await import('/src/seed.js');
-  const res = await mod.seedDemo({ force: true }); // force:true reescribe
-  console.log('Seed resultado →', res);
-})();
-
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>CampusConnect - Demo</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/styles/styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CampusConnect - Universidad del Sur</title>
+  <link rel="stylesheet" href="public/styles/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
-<body>
-  <div id="app">
-    <header class="header navbar">
-      <div class="logo">CampusConnect</div>
-      <div class="user-menu">
-        <div class="user-info">
-          <div id="userName">Invitado</div>
+<body class="loading">
+  <div id="loginPage" class="page active">
+    <div class="card login-card">
+      <div class="logo text-center mb-4">Campus<span style="color:#EF4444">Connect</span></div>
+      <h2 class="text-center mb-4">Iniciar Sesión</h2>
+      <form id="loginForm">
+        <div class="form-group">
+          <label class="form-label">Correo Institucional</label>
+          <input type="email" id="email" placeholder="nombre@universidaddelsur.edu.bo" required />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contraseña</label>
+          <input type="password" id="password" placeholder="••••••••" required />
+          <small class="text-muted">Mín. 8 caracteres, 1 mayúscula, 1 número, 1 símbolo</small>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Ingresar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboardPage" class="page">
+    <header class="header">
+      <div class="navbar">
+        <div class="logo">Campus<span style="color:#EF4444">Connect</span></div>
+        <div class="user-menu">
+          <div class="notification-bell" onclick="toggleNotifications()">
+            🔔 <span id="notificationDot" class="notification-dot"></span>
+          </div>
+          <img id="userAvatar" class="avatar" src="" alt="Avatar" />
+          <div class="user-info">
+            <div class="user-name" id="userName">Usuario</div>
+            <div class="user-email" id="userEmail">usuario@universidaddelsur.edu.bo</div>
+          </div>
+          <button class="btn btn-small" onclick="logout()">Cerrar Sesión</button>
         </div>
       </div>
     </header>
 
-    <main class="page active card" id="mainCard">
-      <h1 class="gradient-text">Bienvenido a CampusConnect</h1>
-      <p>Demo offline-first: la app usa IndexedDB. Abre la consola para ver logs.</p>
+    <div class="card">
+      <div class="dashboard-header">
+        <h1>Bienvenido a CampusConnect</h1>
+        <div class="user-welcome" id="userWelcome">Hola, usuario</div>
+        <div class="facultad-badge" id="facultadBadge">Facultad: <span id="facultadNombre">Ingeniería</span></div>
+      </div>
 
-      <section>
-        <h2>Panel</h2>
-        <div class="grid-3">
-          <div class="card-modulo" onclick="cargarEventosDemo()">Eventos</div>
-          <div class="card-modulo" onclick="cargarGruposDemo()">Grupos</div>
-          <div class="card-modulo" onclick="cargarForoDemo()">Foro</div>
+      <div id="dashboardStats" class="stats-grid">
+        <div class="stat-card"><span class="stat-number" id="statEvents">0</span><span class="stat-label">Eventos</span></div>
+        <div class="stat-card"><span class="stat-number" id="statGroups">0</span><span class="stat-label">Grupos</span></div>
+        <div class="stat-card"><span class="stat-number" id="statNotifications">0</span><span class="stat-label">Notificaciones</span></div>
+        <div class="stat-card"><span class="stat-number" id="statQuestions">0</span><span class="stat-label">Preguntas</span></div>
+      </div>
+
+      <div class="nav-tabs">
+        <div class="nav-tab active" data-tab="eventos">Eventos</div>
+        <div class="nav-tab" data-tab="grupos">Grupos</div>
+        <div class="nav-tab" data-tab="foro">Foro</div>
+        <div class="nav-tab" data-tab="perfil">Perfil</div>
+      </div>
+
+      <div id="tab-eventos" class="tab-content active">
+        <div class="d-flex justify-between mb-3">
+          <h2>Eventos de tu Facultad</h2>
+          <button class="btn btn-primary" onclick="openCreateEventModal()">Crear Evento</button>
         </div>
-      </section>
+        <div id="listaEventos"></div>
+      </div>
 
-      <section id="contentArea"></section>
-    </main>
+      <div id="tab-grupos" class="tab-content">
+        <div class="d-flex justify-between mb-3">
+          <h2>Grupos de Estudio</h2>
+          <button class="btn btn-primary" onclick="openCreateGroupModal()">Crear Grupo</button>
+        </div>
+        <div id="listaGrupos"></div>
+      </div>
+
+      <div id="tab-foro" class="tab-content">
+        <div class="d-flex justify-between mb-3">
+          <h2>Foro de Dudas</h2>
+          <button class="btn btn-primary" onclick="openNewQuestionModal()">Nueva Pregunta</button>
+        </div>
+        <div id="listaPreguntas"></div>
+      </div>
+
+      <div id="tab-perfil" class="tab-content">
+        <h2>Mi Perfil</h2>
+        <div class="grid-2 mt-3">
+          <div>
+            <img id="profileImage" class="media-preview" src="" alt="Avatar" />
+            <input type="file" id="imageUpload" accept="image/*" class="mt-2" />
+          </div>
+          <div>
+            <p><strong>Nombre:</strong> <span id="profileName"></span></p>
+            <p><strong>Correo:</strong> <span id="profileEmail"></span></p>
+            <p><strong>Facultad:</strong> <span id="profileFacultad"></span></p>
+            <p><strong>Rol:</strong> <span id="profileRol"></span></p>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <script type="module" src="/src/app.main.js"></script>
+  <!-- MODALS -->
+  <div id="modalEvento" class="modal hidden">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal('modalEvento')">&times;</span>
+      <h2>Crear Nuevo Evento</h2>
+      <form id="crearEventoForm">
+        <input type="text" id="tituloEvento" placeholder="Título del evento" required />
+        <textarea id="descEvento" placeholder="Descripción"></textarea>
+        <input type="datetime-local" id="fechaEvento" required />
+        <input type="text" id="lugarEvento" placeholder="Lugar" required />
+        <select id="tipoEvento" required>
+          <option value="">Tipo</option>
+          <option value="académico">Académico</option>
+          <option value="cultural">Cultural</option>
+          <option value="deportivo">Deportivo</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Publicar</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modalGrupo" class="modal hidden">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal('modalGrupo')">&times;</span>
+      <h2>Crear Grupo de Estudio</h2>
+      <form id="crearGrupoForm">
+        <input type="text" id="nombreGrupo" placeholder="Nombre del grupo" required />
+        <input type="text" id="materiaGrupo" placeholder="Materia o tema" required />
+        <textarea id="descGrupo" placeholder="Descripción"></textarea>
+        <label><input type="checkbox" id="privadoGrupo" /> ¿Privado?</label>
+        <button type="submit" class="btn btn-primary">Crear</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modalPregunta" class="modal hidden">
+    <div class="modal-content">
+      <span class="close" onclick="closeModal('modalPregunta')">&times;</span>
+      <h2>Nueva Pregunta</h2>
+      <form id="nuevaPreguntaForm">
+        <input type="text" id="tituloPregunta" placeholder="Título" required />
+        <textarea id="cuerpoPregunta" placeholder="Detalles..." required></textarea>
+        <select id="categoriaPregunta" required>
+          <option value="general">General</option>
+          <option value="matemáticas">Matemáticas</option>
+          <option value="programación">Programación</option>
+          <option value="literatura">Literatura</option>
+        </select>
+        <button type="submit" class="btn btn-primary">Publicar</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/faculties.js"></script>
+  <script src="js/media.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="js/eventos.js"></script>
+  <script src="js/grupos.js"></script>
+  <script src="js/foro.js"></script>
+  <script src="js/notifications.js"></script>
+  <script src="js/app.js"></script>
 </body>
 </html>

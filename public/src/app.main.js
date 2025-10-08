@@ -1,54 +1,65 @@
-import { CampusConnectDB } from './core/database.js';
+let currentUser = null;
 
-window.addEventListener('load', async () => {
-  console.log('App loaded');
-  window.ccdb = new CampusConnectDB();
-  await ccdb.init();
-  console.log('IndexedDB ready:', ccdb);
-  // seed demo faculty if none
-  const facs = await ccdb.getAll('faculties');
-  if (!facs || facs.length === 0) {
-    await ccdb.put('faculties', { id: 1, code: 'FENG', name: 'Facultad de Ingeniería', theme: { primary: '#1d4ed8' } });
-    await ccdb.put('roles', { id: 1, name: 'student' });
-    console.log('Demo seeds added');
+async function initApp() {
+  await db.init();
+  const userData = localStorage.getItem('userData');
+  if (userData) {
+    currentUser = JSON.parse(userData);
+    applyFacultyTheme(currentUser.facultad);
+    showDashboard();
+  } else {
+    showLogin();
   }
-});
+  NotificationSystem.init();
 
-window.cargarEventosDemo = async function() {
-  const content = document.getElementById('contentArea');
-  const eventos = await window.ccdb.getAll('events');
-  content.innerHTML = '<h3>Eventos</h3>';
-  if (!eventos || eventos.length === 0) content.innerHTML += '<p>No hay eventos (demo).</p>';
-  else eventos.forEach(e => {
-    const div = document.createElement('div');
-    div.className = 'evento-card';
-    div.innerHTML = `<h4>${e.title}</h4><div>${e.date}</div><p>${e.description||''}</p>`;
-    content.appendChild(div);
+  // Eventos para tabs
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const tabName = tab.getAttribute('data-tab');
+      showTab(tabName);
+    });
   });
-};
+}
 
-window.cargarGruposDemo = async function() {
-  const content = document.getElementById('contentArea');
-  const grupos = await window.ccdb.getAll('groups');
-  content.innerHTML = '<h3>Grupos</h3>';
-  if (!grupos || grupos.length === 0) content.innerHTML += '<p>No hay grupos (demo).</p>';
-  else grupos.forEach(g => {
-    const div = document.createElement('div');
-    div.className = 'evento-card';
-    div.innerHTML = `<h4>${g.name}</h4><p>${g.description||''}</p>`;
-    content.appendChild(div);
-  });
-};
+function showLogin() {
+  document.getElementById('loginPage').classList.add('active');
+  document.getElementById('dashboardPage').classList.remove('active');
+}
 
-window.cargarForoDemo = async function() {
-  const content = document.getElementById('contentArea');
-  const preguntas = await window.ccdb.getAll('forum');
-  content.innerHTML = '<h3>Foro</h3>';
-  if (!preguntas || preguntas.length === 0) content.innerHTML += '<p>No hay preguntas (demo).</p>';
-  else preguntas.forEach(q => {
-    const div = document.createElement('div');
-    div.className = 'evento-card';
-    div.innerHTML = `<h4>${q.title}</h4><p>${q.body||''}</p>`;
-    content.appendChild(div);
-  });
-};
+function showDashboard() {
+  document.getElementById('loginPage').classList.remove('active');
+  document.getElementById('dashboardPage').classList.add('active');
+  
+  const user = currentUser;
+  const facultad = FACULTADES.find(f => f.id === user.facultad) || FACULTADES[0];
+  const avatarUrl = localStorage.getItem('userAvatar') || MediaManager.generateAvatar(user.nombre, facultad.color);
+
+  document.getElementById('userWelcome').textContent = `Hola, ${user.nombre}`;
+  document.getElementById('userName').textContent = user.nombre;
+  document.getElementById('userEmail').textContent = user.email;
+  document.getElementById('userAvatar').src = avatarUrl;
+  document.getElementById('profileImage').src = avatarUrl;
+  document.getElementById('profileName').textContent = user.nombre;
+  document.getElementById('profileEmail').textContent = user.email;
+  document.getElementById('profileFacultad').textContent = facultad.nombre;
+  document.getElementById('profileRol').textContent = user.rol;
+  document.getElementById('facultadNombre').textContent = facultad.nombre;
+  
+  loadEvents();
+  loadGroups();
+  loadQuestions();
+}
+
+function showTab(tabName) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+  document.getElementById(`tab-${tabName}`).classList.add('active');
+  document.querySelector(`.nav-tab[data-tab="${tabName}"]`).classList.add('active');
+}
+
+function openCreateEventModal() { document.getElementById('modalEvento').classList.remove('hidden'); }
+function openCreateGroupModal() { document.getElementById('modalGrupo').classList.remove('hidden'); }
+function openNewQuestionModal() { document.getElementById('modalPregunta').classList.remove('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+document.addEventListener('DOMContentLoaded', initApp);

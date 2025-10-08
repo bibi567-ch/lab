@@ -1,7 +1,4 @@
-/**
- * Simple Express server using SQLite (optional, for local sync)
- * Minimal skeleton for local development.
- */
+
 const express = require('express');
 const bodyParser = require('body-parser');
 const cors = require('cors');
